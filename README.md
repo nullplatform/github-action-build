@@ -34,6 +34,7 @@ The "Nullplatform Build" GitHub Action allows you to query and interact with nul
 - [Usage](#usage)
   - [Use Case 1: Create a New Build](#use-case-1-create-a-new-build)
   - [Use Case 2: Update an Existing Build](#use-case-2-update-an-existing-build)
+- [Releasing](#releasing)
 - [License](#license)
 
 ## Inputs
@@ -179,29 +180,29 @@ In this example, the GitHub Action updates an existing nullplatform build's stat
 
 ## Releasing
 
-Releases are split into two scripts because the org-level branch protection requires changes to `main` to go through a pull request.
+`main` only accepts changes through a pull request, so a release takes one script before the merge and one after it. Both run on an up-to-date `main` with a clean working tree, take a plain `x.y.z` version, and refuse one that is already published.
 
-1. **Bump and open a release PR**:
+1. **Open the release PR**, with the dependencies installed (`npm ci`) and [`gh`](https://cli.github.com) logged in:
 
    ```bash
-   ./update-version.sh <new-version>     # e.g. ./update-version.sh 1.3.0
+   ./update-version.sh <x.y.z>     # e.g. ./update-version.sh 1.3.0
    ```
 
-   Bumps `package.json` and `package-lock.json`, regenerates `dist/`, creates a `release/v<x.y.z>` branch, and opens a PR titled `Version v<x.y.z>`.
+   Creates a `release/v<x.y.z>` branch, bumps `package.json` and `package-lock.json`, regenerates `dist/`, and opens a PR titled `Version v<x.y.z>`. If it stops halfway, it prints how to start over.
 
-2. **After the PR is merged**, sync `main` and publish tags:
+2. **After the PR is merged**, sync `main` and publish the tags:
 
    ```bash
    git checkout main && git pull
-   ./tag-release.sh <new-version>        # e.g. ./tag-release.sh 1.3.0
+   ./tag-release.sh <x.y.z>        # e.g. ./tag-release.sh 1.3.0
    ```
 
-   Creates the fixed `v<x.y.z>` tag and force-moves the major moving tag (`v1`, `v2`, ...). Tags are not under the branch ruleset, so they can be pushed directly.
+   Creates the fixed `v<x.y.z>` tag and moves the major tag (`v1`, `v2`, ...), the one workflows pin, to the commit that set the version on `main`. Anything merged after that commit waits for the next release. Both tags are pushed together or not at all, so if the push fails, run it again.
 
-3. **Optional** — publish a GitHub Release for the changelog:
+3. **Optional**: publish a GitHub Release for the changelog:
 
    ```bash
-   gh release create v<x.y.z> --title "v<x.y.z>" --notes "..."
+   gh release create v<x.y.z> --verify-tag --title "v<x.y.z>" --notes "..."
    ```
 
 ## License

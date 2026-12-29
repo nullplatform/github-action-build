@@ -2,8 +2,8 @@
 set -euo pipefail
 
 NEW_VERSION="${1:-}"
-if [ -z "$NEW_VERSION" ]; then
-  echo "Usage: $0 <version>" >&2
+if [[ ! "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Usage: $0 <x.y.z>" >&2
   echo "Example: $0 1.3.0" >&2
   exit 1
 fi
@@ -20,18 +20,36 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "Working tree must be clean" >&2
   exit 1
 fi
+if ! gh auth status >/dev/null 2>&1; then
+  echo "gh must be installed and logged in (run: gh auth login)" >&2
+  exit 1
+fi
 git fetch origin --quiet
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
   echo "Local main must equal origin/main (run: git pull)" >&2
   exit 1
 fi
+PUBLISHED_TAG=$(git ls-remote origin "refs/tags/$VERSION")
+if [ -n "$PUBLISHED_TAG" ]; then
+  echo "$VERSION is already published" >&2
+  exit 1
+fi
+REMOTE_BRANCH=$(git ls-remote origin "refs/heads/$BRANCH")
+if [ -n "$REMOTE_BRANCH" ] || git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+  echo "Branch $BRANCH already exists, locally or on origin: delete it to start over" >&2
+  exit 1
+fi
+
+git checkout -b "$BRANCH"
+trap 'echo "Release $VERSION stopped halfway. To start over:
+  git checkout -f main && git branch -D $BRANCH
+  git push origin --delete $BRANCH   # only if it was pushed" >&2' ERR
 
 # Bump and rebuild
 npm version "$NEW_VERSION" --no-git-tag-version
 npm run prepare
 
-# Branch + commit + push
-git checkout -b "$BRANCH"
+# Commit + push
 git add package.json package-lock.json dist/
 git commit -m "Version $VERSION"
 git push -u origin "$BRANCH"
