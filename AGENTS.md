@@ -6,7 +6,7 @@ Workflows use this action as `nullplatform/github-action-build@v1`, so moving th
 
 ### Steps
 
-1. **Give each change a [conventional](https://www.conventionalcommits.org) commit title on `main`.** It decides the next version: `fix:` is a patch, `feat:` a minor and `feat!:` a major, which gets its own tag (`v2`) and leaves `v1` where it is. `chore:`, `docs:`, `ci:` and the like release nothing. When a PR has one commit, GitHub proposes that commit's title for the squash, not the PR's: check it before merging. A change in `src/` carries its rebuilt `dist/` (`npm run prepare`), because a release ships `dist/` as it is on `main`.
+1. **Give each change a [conventional](https://www.conventionalcommits.org) commit title on `main`.** It decides the next version: `fix:` is a patch, `feat:` a minor and `feat!:` a major, which gets its own tag (`v2`) and leaves `v1` where it is. `chore:`, `docs:`, `ci:` and the like release nothing. Every title that lands on `main` counts, so read the message in the merge box. A squash leaves one title: for a PR with one commit, GitHub proposes that commit's, not the PR's. A merge commit or a rebase brings every commit of the PR, and the merge commit's message adds the PR's title. A change in `src/` carries its rebuilt `dist/` (`npm run prepare`), because a release ships `dist/` as it is on `main`.
 2. **Find the release PR.** Each push to `main` starts a `Release` run that opens the PR or updates it. Until the run of the latest commit on `main` succeeds, the PR may be missing or out of date.
 
    ```bash
@@ -24,7 +24,7 @@ Workflows use this action as `nullplatform/github-action-build@v1`, so moving th
    git ls-remote --tags origin v1 v1.3.0
    ```
 
-   If the version is there and `v1` did not follow, finish the release: `gh workflow run release.yml -f tag=v1.3.0`.
+   If the version is there and `v1` did not follow, finish the release: `gh workflow run release.yml -f tag=v1.3.0`. Not when a person moved `v1` back on purpose, because this undoes it.
 
 To take back a bad version, merge its revert with a `fix:` title and release that.
 
