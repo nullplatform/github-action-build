@@ -6,6 +6,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published version, such as v1.3.0, that the major tag did not follow'
+        required: true
+        type: string
 
 concurrency: release
 
@@ -13,6 +19,7 @@ permissions: {}
 
 jobs:
   release:
+    if: github.event_name == 'push'
     uses: nullplatform/actions-nullplatform/.github/workflows/release.yml@v1
     permissions:
       contents: write
@@ -21,21 +28,21 @@ jobs:
       release-type: node
       update_readme_versions: false
 
-  # In a job of its own, so that a failure can be re-run without the release
+  # Apart from the release, so that a manual run can finish it when it stopped halfway
   major-tag:
     needs: release
-    if: needs.release.outputs.release_created == 'true'
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.tag != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.tag_name }}
+          ref: ${{ inputs.tag || needs.release.outputs.tag_name }}
 
       - name: Move the major tag to the new version
         env:
-          TAG: ${{ needs.release.outputs.tag_name }}
+          TAG: ${{ inputs.tag || needs.release.outputs.tag_name }}
         run: |
           set -euo pipefail
           MAJOR="${TAG%%.*}"

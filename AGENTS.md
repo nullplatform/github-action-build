@@ -6,27 +6,33 @@ Workflows use this action as `nullplatform/github-action-build@v1`, so moving th
 
 ### Steps
 
-1. **Give each change a [conventional](https://www.conventionalcommits.org) commit title on `main`.** It decides the next version: `fix:` is a patch, `feat:` a minor and `feat!:` a major. `chore:`, `docs:`, `ci:` and the like release nothing. When a PR has one commit, GitHub proposes that commit's title for the squash, not the PR's: check it before merging. A change in `src/` carries its rebuilt `dist/` (`npm ci && npm run prepare`), because a release ships `dist/` as it is on `main`.
-2. **Find the release PR.** Each push to `main` opens it or updates it. No PR means there is nothing to release.
+1. **Give each change a [conventional](https://www.conventionalcommits.org) commit title on `main`.** It decides the next version: `fix:` is a patch, `feat:` a minor and `feat!:` a major, which gets its own tag (`v2`) and leaves `v1` where it is. `chore:`, `docs:`, `ci:` and the like release nothing. When a PR has one commit, GitHub proposes that commit's title for the squash, not the PR's: check it before merging. A change in `src/` carries its rebuilt `dist/` (`npm run prepare`), because a release ships `dist/` as it is on `main`.
+2. **Find the release PR.** Each push to `main` starts a `Release` run that opens the PR or updates it. Until the run of the latest commit on `main` succeeds, the PR may be missing or out of date.
 
    ```bash
+   gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
    gh pr list --label "autorelease: pending"
    ```
 
+   A successful run and no PR means there is nothing to release.
+
 3. **Check it.** The version fits the changes since the last release, the diff touches only `package.json`, `package-lock.json` and `CHANGELOG.md`, and the checks on `main` pass. The PR's own checks do not start, because a bot opens it.
-4. **Ask a person to merge it.** Tell them the version, what changes for whoever uses the action, and anything you doubt.
-5. **Check the result** when the `Release` run ends. `v1` and the new version must show the same commit:
+4. **Ask a person to merge it.** Tell them the version, what changes for whoever uses the action, and anything you doubt. If `main` moves before the merge, go back to step 2.
+5. **Check the result** when the `Release` run ends. The version and its major tag must show the same commit:
 
    ```bash
    git ls-remote --tags origin v1 v1.3.0
    ```
 
-   If the `major-tag` job failed, the version is published but `v1` is still on the previous one. Run that job again: `gh run rerun <run-id> --failed`.
+   If the version is there and `v1` did not follow, finish the release: `gh workflow run release.yml -f tag=v1.3.0`.
+
+To take back a bad version, merge its revert with a `fix:` title and release that.
 
 ### What a person decides
 
-- **The version.** To change the one proposed, merge a PR with a commit that has `Release-As: x.y.z` in its body.
+- **The version.** To change the one proposed, the message of a commit on `main` must end with the line `Release-As: x.y.z`. Check it in the merge box: GitHub adds other commits and co-authors after it.
 - **The merge of the release PR.** It publishes, so never merge it without their explicit yes to that version.
+- **Moving `v1` back by hand**, when a bad version cannot wait for the next release.
 
 ### Never
 
