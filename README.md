@@ -34,6 +34,7 @@ The "Nullplatform Build" GitHub Action allows you to query and interact with nul
 - [Usage](#usage)
   - [Use Case 1: Create a New Build](#use-case-1-create-a-new-build)
   - [Use Case 2: Update an Existing Build](#use-case-2-update-an-existing-build)
+- [Releasing](#releasing)
 - [License](#license)
 
 ## Inputs
@@ -176,6 +177,12 @@ jobs:
 ```
 
 In this example, the GitHub Action updates an existing nullplatform build's status to 'successful' when a pull request is closed.
+
+## Releasing
+
+Merging a change whose commit title starts with `fix:` or `feat:` makes a workflow open a release PR. Merging that one publishes the version and moves the major tag (`v1`).
+
+The steps, for people and for coding agents, are in [AGENTS.md](AGENTS.md#releasing).
 
 ## License
 

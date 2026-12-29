@@ -1,0 +1,54 @@
+# Opens and updates the release PR on each push to main, and publishes the version when
+# someone merges that PR. The steps are in AGENTS.md.
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published version, such as v1.3.0, that the major tag did not follow'
+        required: true
+        type: string
+
+concurrency: release
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.event_name == 'push'
+    uses: nullplatform/actions-nullplatform/.github/workflows/release.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      release-type: node
+      update_readme_versions: false
+
+  # Apart from the release, so that a manual run can finish it when it stopped halfway
+  major-tag:
+    needs: release
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.tag != '') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || needs.release.outputs.tag_name }}
+
+      - name: Move the major tag to the new version
+        env:
+          TAG: ${{ inputs.tag || needs.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          MAJOR="${TAG%%.*}"
+          NEWEST=$(git ls-remote --tags --refs origin "$MAJOR.*" | sed 's|.*/||' | sort -V | tail -n 1)
+          if [ "$NEWEST" != "$TAG" ]; then
+            echo "$NEWEST is newer than $TAG, so $MAJOR stays where it is"
+            exit 0
+          fi
+          git push origin "+HEAD:refs/tags/$MAJOR"
