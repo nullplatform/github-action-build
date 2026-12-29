@@ -180,30 +180,9 @@ In this example, the GitHub Action updates an existing nullplatform build's stat
 
 ## Releasing
 
-`main` only accepts changes through a pull request, so a release takes one script before the merge and one after it. Both run on an up-to-date `main` with a clean working tree, take a plain `x.y.z` version, and refuse one that is already published.
+Merging a change whose commit title starts with `fix:` or `feat:` makes a workflow open a release PR. Merging that one publishes the version and moves the major tag (`v1`).
 
-1. **Open the release PR**, with the dependencies installed (`npm ci`) and [`gh`](https://cli.github.com) logged in:
-
-   ```bash
-   ./update-version.sh <x.y.z>     # e.g. ./update-version.sh 1.3.0
-   ```
-
-   Creates a `release/v<x.y.z>` branch, bumps `package.json` and `package-lock.json`, regenerates `dist/`, and opens a PR titled `Version v<x.y.z>`. If it stops halfway, it prints how to start over.
-
-2. **Squash and merge the PR**, then sync `main` and publish the tags:
-
-   ```bash
-   git checkout main && git pull
-   ./tag-release.sh <x.y.z>        # e.g. ./tag-release.sh 1.3.0
-   ```
-
-   Creates the fixed `v<x.y.z>` tag and moves the major tag (`v1`, `v2`, ...), the one workflows pin, to the commit that set the version on `main`. Anything that came to `main` after that commit is listed and waits for the next release, so a release PR merged by rebase would lose its later commits. Both tags are pushed together or not at all, so if the push fails, run it again.
-
-3. **Optional**: publish a GitHub Release for the changelog:
-
-   ```bash
-   gh release create v<x.y.z> --verify-tag --title "v<x.y.z>" --notes "..."
-   ```
+The steps, for people and for coding agents, are in [AGENTS.md](AGENTS.md#releasing).
 
 ## License
 

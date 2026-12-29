@@ -1,0 +1,47 @@
+# Opens and updates the release PR on each push to main, and publishes the version when
+# someone merges that PR. The steps are in AGENTS.md.
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency: release
+
+permissions: {}
+
+jobs:
+  release:
+    uses: nullplatform/actions-nullplatform/.github/workflows/release.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      release-type: node
+      update_readme_versions: false
+
+  # In a job of its own, so that a failure can be re-run without the release
+  major-tag:
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag_name }}
+
+      - name: Move the major tag to the new version
+        env:
+          TAG: ${{ needs.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          MAJOR="${TAG%%.*}"
+          NEWEST=$(git ls-remote --tags --refs origin "$MAJOR.*" | sed 's|.*/||' | sort -V | tail -n 1)
+          if [ "$NEWEST" != "$TAG" ]; then
+            echo "$NEWEST is newer than $TAG, so $MAJOR stays where it is"
+            exit 0
+          fi
+          git push origin "+HEAD:refs/tags/$MAJOR"
