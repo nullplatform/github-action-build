@@ -190,14 +190,14 @@ In this example, the GitHub Action updates an existing nullplatform build's stat
 
    Creates a `release/v<x.y.z>` branch, bumps `package.json` and `package-lock.json`, regenerates `dist/`, and opens a PR titled `Version v<x.y.z>`. If it stops halfway, it prints how to start over.
 
-2. **After the PR is merged**, sync `main` and publish the tags:
+2. **Squash and merge the PR**, then sync `main` and publish the tags:
 
    ```bash
    git checkout main && git pull
    ./tag-release.sh <x.y.z>        # e.g. ./tag-release.sh 1.3.0
    ```
 
-   Creates the fixed `v<x.y.z>` tag and moves the major tag (`v1`, `v2`, ...), the one workflows pin, to the commit that set the version on `main`. Anything merged after that commit waits for the next release. Both tags are pushed together or not at all, so if the push fails, run it again.
+   Creates the fixed `v<x.y.z>` tag and moves the major tag (`v1`, `v2`, ...), the one workflows pin, to the commit that set the version on `main`. Anything that came to `main` after that commit is listed and waits for the next release, so a release PR merged by rebase would lose its later commits. Both tags are pushed together or not at all, so if the push fails, run it again.
 
 3. **Optional**: publish a GitHub Release for the changelog:
 

@@ -25,6 +25,10 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
   echo "Local main must equal origin/main (run: git pull)" >&2
   exit 1
 fi
+if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+  echo "The release commit is looked up in the history, so the clone must be complete (run: git fetch --unshallow)" >&2
+  exit 1
+fi
 PACKAGE_VERSION=$(grep '"version"' package.json | cut -d '"' -f 4)
 if [ "$PACKAGE_VERSION" != "$NEW_VERSION" ]; then
   echo "package.json reports version $PACKAGE_VERSION but expected $NEW_VERSION" >&2
@@ -40,7 +44,7 @@ fi
 # The commit that set this version on main, so that nothing merged after it is published with it
 RELEASE_COMMIT=$(git log -1 -m --first-parent --format=%H -S"\"version\": \"$NEW_VERSION\"" -- package.json)
 
-# Neither tag is published yet: -f replaces what a failed run may have left in this clone
+# -f moves the major tag, and replaces a version tag that a failed run left in this clone
 git tag -f -a "$VERSION" -m "Version $VERSION" "$RELEASE_COMMIT"
 git tag -f -a "$MAJOR_VERSION" -m "Version $MAJOR_VERSION" "$RELEASE_COMMIT"
 
@@ -49,6 +53,11 @@ git push --atomic origin "refs/tags/$VERSION" "+refs/tags/$MAJOR_VERSION"
 
 echo ""
 echo "Published $VERSION and $MAJOR_VERSION at $(git log -1 --format='%h (%s)' "$RELEASE_COMMIT")"
+LEFT_OUT=$(git log --oneline "$RELEASE_COMMIT..HEAD")
+if [ -n "$LEFT_OUT" ]; then
+  echo "Not published, they came to main after that commit:"
+  echo "$LEFT_OUT"
+fi
 echo ""
 echo "Optional final step, create a GitHub Release:"
 echo "  gh release create $VERSION --verify-tag --title \"$VERSION\" --notes \"...\""
