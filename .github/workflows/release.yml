@@ -38,7 +38,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || needs.release.outputs.tag_name }}
+          # A bare name would match a branch before the tag
+          ref: refs/tags/${{ inputs.tag || needs.release.outputs.tag_name }}
 
       - name: Move the major tag to the new version
         env:
